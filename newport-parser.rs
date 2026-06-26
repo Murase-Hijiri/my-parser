@@ -2,9 +2,11 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
 use std::env;
 
+// 固定列名（必要に応じてここを変更）
+const COLUMN_NAMES: &[&str] = &["time_s", "power_w"];
+
 fn main() -> io::Result<()> {
     let args: Vec<String> = env::args().collect();
-
     let (input_path, output_path) = match args.len() {
         3 => (args[1].clone(), args[2].clone()),
         2 => (args[1].clone(), "output.csv".to_string()),
@@ -16,42 +18,29 @@ fn main() -> io::Result<()> {
 
     let input = File::open(&input_path)?;
     let reader = BufReader::new(input);
-
     let mut output = File::create(&output_path)?;
 
-    let mut header_written = false;
+    // 固定ヘッダを最初に書く
+    writeln!(output, "{}", COLUMN_NAMES.join(","))?;
 
     for line in reader.lines() {
         let line = line?;
         let trimmed = line.trim();
 
-        // コメント行をスキップ
+        // コメント行・空行をスキップ
         if trimmed.starts_with('!') || trimmed.starts_with(';') || trimmed.is_empty() {
             continue;
         }
 
         let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+        if tokens.is_empty() { continue; }
 
-        // ヘッダ行の検出（最初のトークンが数値でない場合）
-        if !header_written {
-            if tokens[0].parse::<f64>().is_err() {
-                // ヘッダ行: スペース区切りをカンマ区切りに変換
-                let csv_header = tokens.join(",");
-                writeln!(output, "# {}", csv_header)?;
-                header_written = true;
-                continue;
-            } else {
-                // ヘッダなしデータ: デフォルトヘッダを書く
-                writeln!(output, "# Timestamp,Channel A")?;
-                header_written = true;
-            }
+        // 1列目が数値でない行（元ヘッダ）はスキップ
+        if tokens[0].parse::<f64>().is_err() {
+            continue;
         }
 
-        // データ行: スペース区切りをカンマ区切りに変換
-        if !tokens.is_empty() {
-            let csv_line = tokens.join(",");
-            writeln!(output, "{}", csv_line)?;
-        }
+        writeln!(output, "{}", tokens.join(","))?;
     }
 
     println!("変換完了: {} -> {}", input_path, output_path);
