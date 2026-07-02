@@ -18,6 +18,9 @@ fn main() -> io::Result<()> {
     let reader = BufReader::new(input);
     let mut output = File::create(&output_path)?;
 
+    // 強制的に使用する列名
+    const FIXED_HEADER: &str = "t_ms,i_d_ma,v_v,t_c,i_tec_a";
+
     let mut header_written = false;
 
     for line in reader.lines() {
@@ -40,13 +43,8 @@ fn main() -> io::Result<()> {
         }
 
         if !header_written {
-            // 先頭行をヘッダとして出力
-            let header = tokens.join(",");
-            if header.starts_with('#') {
-                writeln!(output, "{}", header)?;
-            } else {
-                writeln!(output, "# {}", header)?;
-            }
+            // 入力側のヘッダ行は使わず、固定のヘッダを出力
+            writeln!(output, "{}", FIXED_HEADER)?;
             header_written = true;
         } else {
             // データ行
